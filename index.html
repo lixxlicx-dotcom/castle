@@ -72,54 +72,49 @@ const EXPORT_H = 1920;
 const CFG = { loopSec: 6, showSec: 10, modelWidth: 10, fov: 25 };
 
 const clamp01 = v => Math.min(1, Math.max(0, v));
-// Septic smootherstep (turunan ke-1, ke-2, ke-3 = 0 -> transisi super lembut tanpa hentakan)
-const ultraEase = (a, b, t) => {
+const smooth01 = (a, b, t) => {
   const x = clamp01((t - a) / (b - a));
-  return x * x * x * x * (35 - 84 * x + 70 * x * x - 20 * x * x * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 };
+// Kurva kecepatan ekspresif (cepat masuk di awal lalu mengerem super mulus -> swag dolly)
+const easeOutQuart = x => 1 - Math.pow(1 - clamp01(x), 4);
+const easeInQuart  = x => Math.pow(clamp01(x), 4);
 
-/* ===== KOREOGRAFI KAMERA ORGANIK (SMOOTH CONTINUOUS ARC: NORMAL -> C..E -> NORMAL) ===== */
+/* ===== KOREOGRAFI KAMERA & TRANSISI TERSINKRONISASI (SWAG LOW-ANGLE ORBIT) ===== */
 function choreography(p, totalSec, isShow) {
   const tau = p * Math.PI * 2;
 
-  // Amplop intensitas gerak: mulai 0 (diam normal di tengah) -> penuh saat menyapu C..E -> kembali 0 (normal di tengah)
-  const env = isShow
-    ? Math.sin(Math.PI * ultraEase(0.04, 0.96, p))
-    : 0.5 - 0.5 * Math.cos(tau); // Seamless untuk GIF loop
-
-  // Kurva sapuan kontinu mulus (tidak pernah berhenti patah-patah di sudut)
-  // Menuju sisi C (-1) lalu menyapu halus melintasi A-S-T-L ke sisi E (+1) lalu melengkung balik ke tengah (0)
-  const arcWave = -Math.sin(tau) * 0.85 - Math.sin(tau * 2) * 0.22;
-  const sweep = arcWave * env;
-
-  // Zoom: Mulai normal (1.08) -> mendekat sinematik ke tulisan CASTLE (0.76) -> mundur halus ke normal (1.08)
-  const zoom = 1.08 - 0.32 * Math.pow(env, 0.85);
-
-  // Sudut orbit melengkung 3D (Yaw + Pitch + Roll saling berpilin alami)
-  const yaw   = sweep * 32.0;
-  const pitch = (Math.cos(tau) - 1.0) * -4.2 * env; // Sedikit mendongak dari bawah saat dekat huruf
-  const roll  = -sweep * 3.4 + Math.sin(tau * 2) * 0.8 * env;
-
-  // Anamorphic Lens Breath (perubahan FOV lensa makro halus saat zoom-in)
-  const fov = CFG.fov - 1.8 * env;
-
-  // Efek Masuk & Keluar Sinematik (Light-Reveal + Rack-Focus + Silhouette Fade)
+  // Amplop gerak utama: mulai 0 (tengah/normal) -> 1 (aktif penuh) -> 0 (kembali tengah/normal)
+  let motionEnv;
   let fade = 1.0;
-  let lightReveal = 1.0;
-  let defocus = 0.0;
+  let lightPower = 1.0;
 
   if (isShow) {
-    const enter = ultraEase(0.0, 0.16, p);
-    const exit  = 1.0 - ultraEase(0.84, 1.0, p);
-    fade = enter * exit;
-    // Cahaya menyapu naik lebih lambat dari fade agar muncul dari siluet gelap berkilau
-    lightReveal = ultraEase(0.03, 0.24, p) * (1.0 - ultraEase(0.80, 0.98, p));
-    // Rack focus: lensa mulai sedikit soft lalu mengunci fokus tajam ke berlian
-    defocus = (1.0 - enter) * 1.0 + (1.0 - exit) * 0.8;
+    // Sinkronisasi 100% antara gerak kamera masuk/keluar dengan pencahayaan & fade
+    const inFactor  = easeOutQuart(clamp01(p / 0.18));        // 0.00 - 0.18: Masuk cepat & mulus
+    const outFactor = 1.0 - easeInQuart(clamp01((p - 0.82) / 0.18)); // 0.82 - 1.00: Keluar mulus
+    motionEnv  = inFactor * outFactor;
+    fade       = smooth01(0.0, 0.10, p) * (1.0 - smooth01(0.88, 1.0, p));
+    lightPower = 0.25 + 0.75 * motionEnv; // Cahaya menyala mengikuti laju zoom kamera
   } else {
-    // Pada GIF loop, berikan denyut cahaya lembut agar tidak monoton
-    lightReveal = 0.92 + 0.08 * Math.sin(tau);
+    // Mode GIF Loop (6 detik): gelombang kontinu tanpa putus
+    motionEnv  = 0.5 - 0.5 * Math.cos(tau);
+    lightPower = 0.90 + 0.10 * Math.sin(tau);
   }
+
+  // Ayunan orbit mulus dari tengah (0) -> kiri huruf C (-1) -> kanan huruf E (+1) -> tengah (0)
+  const sweep = -Math.sin(tau) * Math.pow(motionEnv, 0.7);
+
+  // Zoom: Mulai jarak Normal (1.08) -> mendekat gagah ke tulisan CASTLE (0.78) -> mundur ke Normal (1.08)
+  const zoom = 1.08 - 0.30 * motionEnv;
+
+  // Sudut orbit 3D: Yaw kiri-kanan + Low-Angle Pitch (sedikit dari bawah agar terlihat gagah/swag) + Roll halus
+  const yaw   = sweep * 30.0;
+  const pitch = -5.5 * motionEnv + Math.sin(tau * 2) * 1.8 * motionEnv;
+  const roll  = -sweep * 3.8;
+
+  // Gelombang kilap halus pada huruf CASTLE (berjalan mulus dari kiri C ke kanan E)
+  const sheenPos = isShow ? (-1.3 + p * 2.6) : (-Math.cos(tau) * 1.15);
 
   return {
     sweep,
@@ -127,10 +122,9 @@ function choreography(p, totalSec, isShow) {
     pitch,
     roll,
     zoom,
-    fov,
     fade,
-    lightReveal,
-    defocus,
+    lightPower,
+    sheenPos,
     phase: p,
     time: p * totalSec
   };
@@ -160,7 +154,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(CFG.fov, EXPORT_W / EXPORT_H, 0.1, 500);
 
-/* ===== ENVIRONMENT STUDIO HIGH-CONTRAST SILVER & PRISMATIC EDGE ===== */
+/* ===== ENVIRONMENT STUDIO HIGH-CONTRAST LIQUID SILVER ===== */
 function makeChromeEnvironment() {
   const env = new THREE.Scene();
   env.background = new THREE.Color(0x000000);
@@ -174,18 +168,19 @@ function makeChromeEnvironment() {
     m.lookAt(0, 0, 0);
     env.add(m);
   };
-  strip(0.42, 11, 5.2, -32,  8, 0xffffff);
-  strip(0.24, 10, 6.8,  16,  0, 0xe0f2fe);
-  strip(0.32, 10, 4.6,  48, -6, 0xffffff);
-  strip(0.50, 11, 4.0, -76,  0, 0xc7d2fe); // sentuhan prisma biru-ungu tipis di sudut
-  strip(0.50, 11, 4.0,  78,  0, 0xf1f5f9);
-  strip(11,   1.0, 3.8,  0, 56, 0xffffff);
-  strip(11,   0.7, 1.8,  0,-44, 0x94a3b8);
-  strip(2.6,  10, 6.5, 158, 18, 0xe0f2fe);
-  strip(2.6,  10, 6.5,-158, 18, 0xffffff);
+  // Strip cahaya panjang & halus agar pantulan di huruf CASTLE mengalir licin tanpa kotak-kotak
+  strip(0.7,  14, 4.8, -32,  8, 0xffffff);
+  strip(0.45, 14, 6.2,  16,  0, 0xe0f2fe);
+  strip(0.6,  14, 4.4,  48, -6, 0xffffff);
+  strip(0.9,  14, 3.8, -76,  0, 0xdbeafe);
+  strip(0.9,  14, 3.8,  78,  0, 0xf1f5f9);
+  strip(14,   1.6, 3.6,  0, 56, 0xffffff);
+  strip(14,   1.2, 1.8,  0,-44, 0x94a3b8);
+  strip(3.0,  12, 6.2, 158, 18, 0xe0f2fe);
+  strip(3.0,  12, 6.2,-158, 18, 0xffffff);
 
   const pm = new THREE.PMREMGenerator(renderer);
-  const tex = pm.fromScene(env, 0.012).texture;
+  const tex = pm.fromScene(env, 0.018).texture; // Sedikit lebih halus (0.018) agar permukaan huruf licin
   pm.dispose();
   return tex;
 }
@@ -199,7 +194,7 @@ backRimTop.position.set(0, 5, -7);
 scene.add(keyLight, sideLight, backRimTop, new THREE.AmbientLight(0xffffff, 0.035));
 
 /* ===== PARTIKEL DEBU MIKRO HALUS ===== */
-const dustCount = 26;
+const dustCount = 24;
 const dustGeo = new THREE.BufferGeometry();
 const dustPos = new Float32Array(dustCount * 3);
 const dustBase = [];
@@ -212,11 +207,11 @@ for (let i = 0; i < dustCount; i++) {
 }
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
 const dustMat = new THREE.PointsMaterial({
-  color: 0xdbeafe, size: 0.04, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false
+  color: 0xdbeafe, size: 0.04, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false
 });
 scene.add(new THREE.Points(dustGeo, dustMat));
 
-function updateDust(phase, reveal) {
+function updateDust(phase, power) {
   const tau = phase * Math.PI * 2;
   const arr = dustGeo.attributes.position.array;
   for (let i = 0; i < dustCount; i++) {
@@ -226,12 +221,13 @@ function updateDust(phase, reveal) {
     arr[i * 3 + 2] = b.z + Math.sin(tau * 2 + b.ph) * 0.15;
   }
   dustGeo.attributes.position.needsUpdate = true;
-  dustMat.opacity = 0.38 * reveal;
+  dustMat.opacity = 0.36 * power;
 }
 
-/* ===== MATERIAL CHROME + PRISMATIC EDGE + CAVITY MASKING ===== */
+/* ===== MATERIAL: SMOOTH LIQUID CHROME UNTUK HURUF + ICED DIAMOND UNTUK GIGI ===== */
 const shared = {
   uLight: { value: new THREE.Vector3(0, 0, 1) },
+  uSheen: { value: 0.0 },
   uLo:    { value: 0.34 }, uHi: { value: 0.58 }, uZ: { value: 0.6 },
   uMin:   { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) },
 };
@@ -247,16 +243,16 @@ function patchMaterial(src, mode) {
   m.defines = { STANDARD: '', PHYSICAL: '' };
   if (mode === 'text') {
     m.map = m.metalnessMap = m.roughnessMap = m.emissiveMap = null;
-    m.color.set(0xd8dce3);
+    m.color.set(0xdce0e8);
     m.emissive.set(0x000000);
     m.metalness = 1.0;
-    m.roughness = 0.038;
+    m.roughness = 0.06;
     m.clearcoat = 1.0;
-    m.clearcoatRoughness = 0.03;
+    m.clearcoatRoughness = 0.05;
   } else {
     m.color.set(0xd2d6de);
-    m.metalness = 0.92;
-    m.roughness = 0.20;
+    m.metalness = 0.94;
+    m.roughness = 0.18;
     m.userData.sparkle = true;
   }
 
@@ -267,7 +263,7 @@ function patchMaterial(src, mode) {
       '#include <project_vertex>\n vW = (modelMatrix * vec4(transformed,1.0)).xyz;'
     );
     let fs = `varying vec3 vW;
-      uniform vec3 uLight,uMin,uSize; uniform float uLo,uHi,uZ;
+      uniform vec3 uLight,uMin,uSize; uniform float uLo,uHi,uZ,uSheen;
       vec3 h3(vec3 p){
         p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
         return fract(sin(p)*43758.5453);
@@ -276,7 +272,6 @@ function patchMaterial(src, mode) {
         vec3 q=(vW-uMin)/uSize;
         return ${mode === 'auto' ? 'step(uLo,q.y)*step(q.y,uHi)*step(uZ,q.z)' : mode === 'text' ? '1.0' : '0.0'};
       }
-      // Perkuat penggelapan rongga belakang di sela huruf agar tidak menyala abu-abu kotak
       float cavityDarken(){
         vec3 q=(vW-uMin)/uSize;
         float inCenterBand = smoothstep(0.22, 0.32, q.y) * (1.0 - smoothstep(0.62, 0.72, q.y));
@@ -288,10 +283,10 @@ function patchMaterial(src, mode) {
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
       float tA = textArea();
       float cav = cavityDarken();
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.90, 0.94), tA);
-      diffuseColor.rgb *= (1.0 - cav * 0.985);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.92, 0.96), tA);
+      diffuseColor.rgb *= (1.0 - cav * 0.99);`);
     fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor, 0.038, tA);
+      roughnessFactor = mix(roughnessFactor, 0.06, tA);
       roughnessFactor = mix(roughnessFactor, 0.98, cav);`);
     fs = fs.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       metalnessFactor = mix(metalnessFactor, 1.0, tA);
@@ -299,33 +294,42 @@ function patchMaterial(src, mode) {
 
     fs = fs.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
-        vec3 r = h3(floor(vW * 24.0));
         vec3 Nw = inverseTransformDirection(normal, viewMatrix);
         vec3 Vw = normalize(cameraPosition - vW);
-        vec3 fN = normalize(Nw + (r - 0.5) * 1.3);
-        vec3 R = reflect(-Vw, fN);
-        float d = max(dot(R, uLight), 0.0);
-        float sWhite = pow(d, 82.0);
-        float dispPhase = fract(r.y * 6.283 + d * 4.5);
-        vec3 fireColor = vec3(0.90, 0.96, 1.0);
-        if (dispPhase < 0.25) fireColor = vec3(0.65, 0.88, 1.0);
-        else if (dispPhase < 0.42) fireColor = vec3(0.92, 0.78, 1.0);
-        vec3 finalSpark = mix(fireColor, vec3(1.0), pow(d, 110.0));
-        totalEmissiveRadiance += finalSpark * sWhite * 4.4 * (1.0 - cav) * ${m.userData.sparkle ? '(1.0 - tA)' : '0.0'};
+        vec3 q = (vW - uMin) / uSize;
 
-        // Prismatic Edge Glint (kilau prisma tipis di pinggir huruf chrome saat tersorot cahaya)
-        float fresnel = pow(1.0 - max(dot(Nw, Vw), 0.0), 4.0);
-        float edgeCatch = pow(max(dot(reflect(-Vw, Nw), uLight), 0.0), 12.0) * fresnel;
-        vec3 prismTint = mix(vec3(0.65, 0.88, 1.0), vec3(0.95, 0.80, 1.0), sin(vW.x * 3.0) * 0.5 + 0.5);
-        totalEmissiveRadiance += prismTint * edgeCatch * 1.35 * tA * (1.0 - cav);
+        // 1. EFEK KHUSUS HURUF CASTLE: Smooth Liquid Sheen Wave (mengalir mulus tanpa kotak-kotak!)
+        float normX = q.x * 2.0 - 1.0;
+        float waveCoord = normX + (q.y - 0.45) * 0.45; // miring diagonal elegan
+        float sheenBand = exp(-pow((waveCoord - uSheen) * 4.2, 2.0));
+        float fresnel = pow(1.0 - max(dot(Nw, Vw), 0.0), 3.0);
+        vec3 silverSheen = mix(vec3(0.85, 0.93, 1.0), vec3(1.0), sheenBand) * (sheenBand * 0.85 + fresnel * 0.35);
+        totalEmissiveRadiance += silverSheen * tA * (1.0 - cav);
+
+        // 2. EFEK KHUSUS DIAMOND: Multi-Layer Facet Fire + Ice & Violet Dispersion
+        vec3 r1 = h3(floor(vW * 28.0));
+        vec3 r2 = h3(floor(vW * 45.0 + 7.1));
+        vec3 fN1 = normalize(Nw + (r1 - 0.5) * 1.35);
+        vec3 fN2 = normalize(Nw + (r2 - 0.5) * 1.45);
+        float d1 = max(dot(reflect(-Vw, fN1), uLight), 0.0);
+        float d2 = max(dot(reflect(-Vw, fN2), normalize(uLight + vec3(0.35, 0.2, 0.0))), 0.0);
+
+        float s1 = pow(d1, 78.0);
+        float s2 = pow(d2, 92.0);
+        float dispPhase = fract(r1.y * 6.283 + d1 * 5.0);
+        vec3 fireColor = vec3(0.92, 0.97, 1.0);
+        if (dispPhase < 0.28) fireColor = vec3(0.55, 0.88, 1.0);      // Ice blue fire
+        else if (dispPhase < 0.48) fireColor = vec3(0.92, 0.72, 1.0); // Violet prism fire
+        vec3 diamondSpark = mix(fireColor, vec3(1.0), pow(d1, 105.0)) * s1 * 5.2 + vec3(0.85, 0.95, 1.0) * s2 * 4.5;
+        totalEmissiveRadiance += diamondSpark * (1.0 - cav) * ${m.userData.sparkle ? '(1.0 - tA)' : '0.0'};
       }`);
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => 'castle-v10-' + mode;
+  m.customProgramCacheKey = () => 'castle-swag-v11-' + mode;
   return m;
 }
 
-/* ===== WAVE-TRIGGERED BLINK DIAMOND (FAST ATTACK, SLOW DECAY + STARBURST) ===== */
+/* ===== BLINK DIAMOND: HANYA PADA GIGI BERLIAN (TIDAK ADA DI TULISAN) ===== */
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'));
@@ -353,18 +357,18 @@ function drawStar(g) {
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
     g.restore();
   };
-  glow(12, 0.45);
+  glow(13, 0.5);
   glow(4.5, 1.0);
-  spike(0, 124, 1.45, 1.0);
-  spike(90, 98, 1.35, 0.95);
-  spike(-45, 52, 0.85, 0.62);
-  spike(45, 52, 0.85, 0.62);
+  spike(0, 124, 1.5, 1.0);
+  spike(90, 100, 1.4, 0.95);
+  spike(-45, 54, 0.9, 0.65);
+  spike(45, 54, 0.9, 0.65);
 }
 
 function drawStreak(g) {
   g.translate(256, 16);
   g.globalCompositeOperation = 'lighter';
-  for (const [wid, a] of [[0.7, 1.0], [2.2, 0.14]]) {
+  for (const [wid, a] of [[0.75, 1.0], [2.4, 0.15]]) {
     g.save(); g.scale(254, wid);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     gr.addColorStop(0, `rgba(255,255,255,${a})`);
@@ -375,14 +379,11 @@ function drawStreak(g) {
   }
 }
 
-// Pola blink asimetris (nyala cepat meledak -> meredup pelan seperti kilau berlian asli) + wave trigger
 function blinkIntensity(st, g) {
-  const wave = Math.sin((st.phase * Math.PI * 2 * g.rate) + g.seed - g.normX * 2.8);
-  // Bentuk gelombang tajam: naik cepat, turun halus
+  const wave = Math.sin((st.phase * Math.PI * 2 * g.rate) + g.seed - g.normX * 2.5);
   const pulse = Math.pow(Math.max(0, wave), g.sharp);
-  // Tambahan respons saat gelombang cahaya melewati posisi X berlian tersebut
   const sweepDist = Math.abs(g.normX - st.sweep);
-  const waveBoost = 0.65 + 0.75 * Math.exp(-sweepDist * sweepDist * 3.5);
+  const waveBoost = 0.70 + 0.80 * Math.exp(-sweepDist * sweepDist * 3.2);
   return pulse * waveBoost;
 }
 
@@ -423,39 +424,36 @@ function buildGlints(model) {
   });
 
   const vis = pts.filter(a => a.p.z > front.get(cell(a.p)) - size.z * 0.035);
-  let seed = 37;
+  let seed = 41;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const inText = a => {
+  // Filter ketat: HANYA pilih titik pada gigi berlian (di luar area huruf CASTLE)
+  const isDiamondOnly = a => {
     const q = (a.p.y - min.y) / size.y;
-    return a.text || (q > shared.uLo.value && q < shared.uHi.value);
+    return !a.text && (q <= shared.uLo.value - 0.02 || q >= shared.uHi.value + 0.02);
   };
 
-  const pick = (list, count, heroCount, minDist) => {
-    let tries = 0, got = 0;
-    while (got < count && tries++ < 6000 && list.length) {
-      const a = list[Math.floor(rnd() * list.length)];
-      if (glints.some(g => g.p.distanceTo(a.p) < minDist)) continue;
-      const hero = got < heroCount;
-      const normX = ((a.p.x - min.x) / size.x) * 2 - 1; // -1 (kiri/C) ke +1 (kanan/E)
-      glints.push({
-        p: a.p,
-        n: a.n,
-        normX,
-        star: sprite(starTex),
-        streak: hero ? sprite(streakTex) : null,
-        size: hero ? 0.90 : 0.26 + rnd() * 0.38,
-        seed: rnd() * 6.283,
-        rate: 2 + Math.floor(rnd() * 3), // bilangan bulat agar loop GIF 100% seamless
-        sharp: hero ? 18 : 11,
-        rotSpeed: (rnd() - 0.5) * 0.5
-      });
-      got++;
-    }
-  };
-
-  const letters = vis.filter(inText);
-  pick(letters, 22, 2, size.x * 0.042);
-  pick(vis.filter(a => !inText(a)), 48, 3, size.x * 0.040);
+  const diamonds = vis.filter(isDiamondOnly);
+  let tries = 0, got = 0;
+  // 68 titik blink khusus di gigi berlian atas & bawah (rame & berkilau mewah)
+  while (got < 68 && tries++ < 8000 && diamonds.length) {
+    const a = diamonds[Math.floor(rnd() * diamonds.length)];
+    if (glints.some(g => g.p.distanceTo(a.p) < size.x * 0.036)) continue;
+    const hero = got < 5;
+    const normX = ((a.p.x - min.x) / size.x) * 2 - 1;
+    glints.push({
+      p: a.p,
+      n: a.n,
+      normX,
+      star: sprite(starTex),
+      streak: hero ? sprite(streakTex) : null,
+      size: hero ? 0.95 : 0.28 + rnd() * 0.42,
+      seed: rnd() * 6.283,
+      rate: 2 + Math.floor(rnd() * 3),
+      sharp: hero ? 16 : 10,
+      rotSpeed: (rnd() - 0.5) * 0.6
+    });
+    got++;
+  }
 }
 
 const tmp = new THREE.Vector3(), toCam = new THREE.Vector3();
@@ -466,26 +464,26 @@ function updateGlints(st, w, h) {
     tmp.copy(g.p).project(camera);
     toCam.copy(camera.position).sub(g.p).normalize();
     const facing = clamp01((toCam.dot(g.n) - 0.15) * 2.4);
-    const i = blinkIntensity(st, g) * facing * st.lightReveal * 1.35;
+    const i = blinkIntensity(st, g) * facing * st.lightPower * 1.45;
     const x = (tmp.x * 0.5 + 0.5) * w, y = (tmp.y * 0.5 + 0.5) * h;
 
     g.star.visible = i > 0.02;
-    const s = unit * 0.064 * g.size * (0.35 + 0.65 * Math.min(i, 1.2));
+    const s = unit * 0.068 * g.size * (0.35 + 0.65 * Math.min(i, 1.25));
     g.star.position.set(x, y, 0);
     g.star.rotation.z = Math.sin(st.phase * Math.PI * 2) * g.rotSpeed;
     g.star.scale.set(s, s, 1);
-    g.star.material.color.setScalar(i * 2.2);
+    g.star.material.color.setScalar(i * 2.3);
 
     if (g.streak) {
-      g.streak.visible = i > 0.12;
+      g.streak.visible = i > 0.10;
       g.streak.position.set(x, y, 0);
-      g.streak.scale.set(unit * 0.68 * (0.35 + 0.65 * Math.min(i, 1)), unit * 0.0085, 1);
-      g.streak.material.color.setScalar(i * i * 1.3);
+      g.streak.scale.set(unit * 0.72 * (0.35 + 0.65 * Math.min(i, 1)), unit * 0.009, 1);
+      g.streak.material.color.setScalar(i * i * 1.35);
     }
   }
 }
 
-/* ===== POST-PROCESSING: RACK FOCUS + CHROMATIC ABERRATION + FILM GRAIN ===== */
+/* ===== POST-PROCESSING ===== */
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, rt);
 composer.renderToScreen = false;
@@ -500,17 +498,13 @@ class VideoFinishPass extends Pass {
       uniforms: {
         tColor: { value: null },
         uFade: { value: 1 },
-        uDefocus: { value: 0 },
-        uTime: { value: 0 },
-        uRes: { value: new THREE.Vector2(1, 1) }
+        uTime: { value: 0 }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: `
         uniform sampler2D tColor;
         uniform float uFade;
-        uniform float uDefocus;
         uniform float uTime;
-        uniform vec2 uRes;
         varying vec2 vUv;
         vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
         float hash12(vec2 p){
@@ -523,22 +517,10 @@ class VideoFinishPass extends Pass {
           float dist = length(uvCentered);
           vec2 caOffset = uvCentered * (dist * dist) * 0.004;
 
-          vec3 col;
-          if (uDefocus > 0.01) {
-            // Rack-focus blur halus saat intro masuk dan outro keluar
-            vec2 rPx = (1.0 / uRes) * (uDefocus * 7.0);
-            vec3 b = texture2D(tColor, vUv).rgb * 0.28;
-            b += texture2D(tColor, vUv + vec2( 1.0,  0.0) * rPx).rgb * 0.18;
-            b += texture2D(tColor, vUv + vec2(-1.0,  0.0) * rPx).rgb * 0.18;
-            b += texture2D(tColor, vUv + vec2( 0.0,  1.0) * rPx).rgb * 0.18;
-            b += texture2D(tColor, vUv + vec2( 0.0, -1.0) * rPx).rgb * 0.18;
-            col = b;
-          } else {
-            float r = texture2D(tColor, vUv + caOffset).r;
-            float g = texture2D(tColor, vUv).g;
-            float b = texture2D(tColor, vUv - caOffset).b;
-            col = vec3(r, g, b);
-          }
+          float r = texture2D(tColor, vUv + caOffset).r;
+          float g = texture2D(tColor, vUv).g;
+          float b = texture2D(tColor, vUv - caOffset).b;
+          vec3 col = vec3(r, g, b);
 
           col = aces(col * 1.05);
           col = pow(max(col, 0.0), vec3(1.12));
@@ -644,7 +626,6 @@ function resize(customW, customH) {
   }
   composer.setPixelRatio(1);
   composer.setSize(W, H);
-  finishPass.mat.uniforms.uRes.value.set(W, H);
   camera.aspect = W / H;
   camera.updateProjectionMatrix();
 }
@@ -653,10 +634,6 @@ addEventListener('resize', () => { if (!exporting) resize(); });
 /* ===== PENEMPATAN KAMERA ORBIT 3D MULUS ===== */
 function placeCamera(st) {
   const size = shared.uSize.value;
-  if (camera.fov !== st.fov) {
-    camera.fov = st.fov;
-    camera.updateProjectionMatrix();
-  }
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const base = (size.x / 2 / (tan * camera.aspect)) * 1.12 + size.z / 2;
   const d = base * st.zoom;
@@ -677,24 +654,24 @@ function placeCamera(st) {
   camera.up.set(Math.sin(roll), Math.cos(roll), 0);
   camera.lookAt(target);
 
-  // Light-sweep reveal: intensitas cahaya naik-turun sinematik saat intro & outro
-  const rev = st.lightReveal;
+  const rev = st.lightPower;
   scene.environmentIntensity = 0.85 * rev;
   keyLight.intensity = 2.3 * rev;
   sideLight.intensity = 1.5 * rev;
-  backRimTop.intensity = 2.6 * (0.35 + 0.65 * rev); // Rim light muncul lebih dulu untuk siluet intro
+  backRimTop.intensity = 2.6 * (0.35 + 0.65 * rev);
 
   keyLight.position.set(st.sweep * 6.5, 3.8, 8.5);
   sideLight.position.set(-st.sweep * 6.0, -2.5, 6.0);
   scene.environmentRotation.y = yaw * 2.2;
   scene.environmentRotation.x = pitch * 1.2;
   shared.uLight.value.set(Math.sin(yaw * 2.2), 0.25 + Math.sin(pitch), Math.cos(yaw * 2.2)).normalize();
+  shared.uSheen.value = st.sheenPos;
 }
 
 function draw(st) {
   if (!model) { renderer.setRenderTarget(null); renderer.clear(); return; }
   placeCamera(st);
-  updateDust(st.phase, st.lightReveal);
+  updateDust(st.phase, st.lightPower);
   updateGlints(st, W, H);
   composer.render();
 
@@ -705,7 +682,6 @@ function draw(st) {
 
   finishPass.mat.uniforms.tColor.value = composer.readBuffer.texture;
   finishPass.mat.uniforms.uFade.value = st.fade;
-  finishPass.mat.uniforms.uDefocus.value = st.defocus;
   finishPass.mat.uniforms.uTime.value = st.time || 0;
   renderer.setRenderTarget(null);
   finishPass.fsq.render(renderer);
@@ -716,8 +692,8 @@ let previewMode = 'show', t0 = performance.now();
 function updateStatusIdle() {
   if (!model) return;
   $('status').textContent = previewMode === 'loop'
-    ? 'Preview GIF: Orbit Mulus Normal → C–E → Normal (6 dtk)'
-    : 'Preview 10 Detik: Light-Reveal Masuk → Orbit C–E → Siluet Keluar';
+    ? 'Preview GIF: Liquid Chrome Sheen + Iced Diamond Blink (6 dtk)'
+    : 'Preview 10 Detik: Low-Angle Dolly Masuk → Orbit C–E → Keluar';
 }
 function setPreviewMode(m) {
   previewMode = m;
