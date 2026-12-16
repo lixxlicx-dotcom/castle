@@ -47,12 +47,12 @@
 
 <div id="panel">
   <div class="row">
-    <button id="tabGif" class="tab">Preview GIF (Loop)</button>
+    <button id="tabGif" class="tab">Preview Loop (6s)</button>
     <button id="tabVid" class="tab on">Preview 10 Detik</button>
   </div>
   <div class="row">
-    <button id="dlGif" disabled>⬇ Download GIF</button>
-    <button id="dlVid" class="primary" disabled>⬇ Download 10 Detik</button>
+    <button id="dlGif" disabled>⬇ Download Loop MP4</button>
+    <button id="dlVid" class="primary" disabled>⬇ Download 10s MP4</button>
   </div>
   <div id="progWrap"><div id="progBar"></div></div>
   <div id="status">Memuat castle.glb…</div>
@@ -77,22 +77,24 @@ const isTextChart = id => TEXT_RANGES.some(([a, b]) => id >= a && id <= b);
 
 const clamp01 = v => Math.min(1, Math.max(0, v));
 const ease = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const easeInExpo = x => { x = clamp01(x); return x === 0 ? 0 : Math.pow(2, 10 * x - 10); };
+const easeOutQuart = x => { x = clamp01(x); return 1 - Math.pow(1 - x, 4); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* =====================================================================
-   KOREOGRAFI KAMERA & TRANSISI MASUK / SILUET KELUAR SINEMATIK
+   KOREOGRAFI KAMERA + OUTRO: WHIP-ROLL & ANAMORPHIC SHUTTER ECLIPSE
    ===================================================================== */
-function choreography(s, amp, phase, time, fade, frontLight, rimPower, period) {
+function choreography(s, amp, phase, time, fade, shutter, outRoll, outPull, frontLight, rimPower, period) {
   const tau = s * Math.PI * 2;
   const sweep = -Math.sin(tau) * amp;
   return {
-    sweep, phase, time, fade, lightPower: frontLight, rimPower, motion: amp, period,
-    textSweep:  phase < 0.6 ? (phase - 0.22) / 0.22 : (phase - 0.68) / 0.16,
+    sweep, phase, time, fade, shutter, lightPower: frontLight, rimPower, motion: amp, period,
+    textSweep:  phase < 0.6 ? (phase - 0.22) / 0.22 : (phase - 0.66) / 0.16,
     teethSweep: (phase - 0.36) / 0.34,
-    yaw:   sweep * 30,
-    pitch: (-4.0 + Math.sin(tau * 2) * 4.5 + Math.cos(tau) * 1.0) * amp,
-    roll:  -sweep * 3.0,
-    zoom:  1.10 - (0.40 + 0.03 * Math.cos(tau * 2)) * amp
+    yaw:   sweep * 30 - outRoll * 14,
+    pitch: (-4.0 + Math.sin(tau * 2) * 4.5 + Math.cos(tau) * 1.0) * amp + outRoll * 5.5,
+    roll:  -sweep * 3.0 + outRoll * 16.5,
+    zoom:  1.08 - (0.38 + 0.03 * Math.cos(tau * 2)) * amp + outPull * 0.24
   };
 }
 
@@ -100,32 +102,32 @@ function loopState(t) {
   const p = (t % CFG.loopSec) / CFG.loopSec;
   const amp = Math.pow(0.5 - 0.5 * Math.cos(p * Math.PI * 2), 0.65);
   const lp = 0.94 + 0.06 * Math.sin(p * Math.PI * 2);
-  return choreography(p, amp, p, p * CFG.loopSec, 1, lp, lp, CFG.loopSec);
+  return choreography(p, amp, p, p * CFG.loopSec, 1, 0, 0, 0, lp, lp, CFG.loopSec);
 }
 
 function showState(t) {
   const p = clamp01(t / CFG.showSec);
-  // Kurva gerak S-curve: masuk mantap -> orbit C..E -> menarik mundur halus ke tengah di akhir
-  const s = p - 0.34 * Math.sin(p * Math.PI * 2) / (Math.PI * 2);
-  const inAmp  = ease(p / 0.22);
-  const outAmp = ease((1 - p) / 0.26); // mulai menarik kamera balik ke tengah dari detik ke-7.4
+  const s = p - 0.32 * Math.sin(p * Math.PI * 2) / (Math.PI * 2);
+  const inAmp  = easeOutQuart(p / 0.20);
+  const outAmp = ease((0.88 - p) / 0.22);
   const amp = inAmp * outAmp;
 
-  // Efek Masuk: nyala dari siluet (0.00 - 0.16)
-  // Efek Keluar (Detik 7.8 - 10.0):
-  // 1) Lampu depan padam duluan (0.78 -> 0.93) sehingga grillz jadi siluet perak gelap
-  // 2) Rim light tepi bertahan sampai 0.96 lalu fade ke hitam penuh di 1.00
-  const frontIn  = ease(p / 0.16);
-  const frontOut = ease((0.93 - p) / 0.15);
-  const frontLight = (0.12 + 0.88 * frontIn) * frontOut;
+  // Fase Outro (detik 8.0 -> 10.0, p = 0.80 -> 1.00):
+  // 1) Kamera melakukan dutch-roll sinematik & tarik mundur eksponensial
+  const outT = clamp01((p - 0.80) / 0.20);
+  const outRoll = easeInExpo(outT);
+  const outPull = ease(outT);
 
-  const rimIn  = ease(p / 0.10);
-  const rimOut = ease((0.98 - p) / 0.12);
-  const rimPower = (0.35 + 0.65 * rimIn) * rimOut;
+  // 2) Anamorphic Shutter Eclipse: celah sinematik menutup dari atas & bawah (0.84 -> 1.00)
+  const shutter = easeInExpo((p - 0.84) / 0.16);
 
-  const fade = ease(p / 0.07) * ease((1.0 - p) / 0.09);
+  // 3) Pencahayaan masuk dramatis & bertahan tajam sampai shutter menutup
+  const frontIn = ease(p / 0.14);
+  const frontLight = (0.15 + 0.85 * frontIn) * (1 - 0.35 * outT);
+  const rimPower = (0.4 + 0.6 * ease(p / 0.10)) * (1 + 0.35 * outRoll);
+  const fade = ease(p / 0.06) * (1 - easeInExpo((p - 0.94) / 0.06));
 
-  return choreography(s, amp, p, t, fade, frontLight, rimPower, CFG.showSec);
+  return choreography(s, amp, p, t, fade, shutter, outRoll, outPull, frontLight, rimPower, CFG.showSec);
 }
 
 /* ===== RENDERER ===== */
@@ -300,7 +302,6 @@ function diamondMaterial(src) {
         float bd=(q-uBandPos)/0.65;
         float band=exp(-bd*bd)*uBandAmp;
 
-        /* rimGlow bertahan sedikit lebih lama saat outro untuk efek siluet tepi grillz */
         float rimGlow=pow(1.0-max(dot(Nw,Vw),0.0),3.0)*0.52*uRim;
 
         vec3 spark=fire*pow(d1,32.0)*f1*13.5
@@ -320,7 +321,7 @@ function diamondMaterial(src) {
       }
       #endif`);
   };
-  m.customProgramCacheKey = () => 'castle-diamond-v3';
+  m.customProgramCacheKey = () => 'castle-diamond-v4';
   return m;
 }
 
@@ -341,7 +342,6 @@ function chromeMaterial(src) {
       sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         float face=smoothstep(0.02,0.30,dot(diffuseColor.rgb,vec3(0.333)));
-        /* garis tepi perak di bevel huruf tetap menyala lembut saat fase siluet keluar */
         float rim=pow(1.0-abs(dot(normal,normalize(vViewPosition))),2.5);
         totalEmissiveRadiance+=vec3(0.62,0.70,0.82)*rim*0.48*uRimAmp;
         float k=vW.x*0.85-vW.y*0.55+normal.x*1.8+normal.y*1.2;
@@ -361,7 +361,7 @@ function chromeMaterial(src) {
         diffuseColor.rgb=vec3(0.55,0.58,0.63);
       #endif`);
   };
-  m.customProgramCacheKey = () => 'castle-chrome-v2';
+  m.customProgramCacheKey = () => 'castle-chrome-v3';
   return m;
 }
 const occluderMat = new THREE.MeshBasicMaterial({ colorWrite: false });
@@ -555,7 +555,7 @@ function updateGlints(st, w, h) {
 }
 
 /* =====================================================================
-   PIPELINE
+   PIPELINE + ANAMORPHIC SHUTTER ECLIPSE OUTRO
    ===================================================================== */
 const hdr = extra => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, ...extra });
 const rtTeeth = hdr({ samples: 4 });
@@ -570,15 +570,22 @@ const copyQuad = new FullScreenQuad(new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false
 }));
 const finishMat = new THREE.ShaderMaterial({
-  uniforms: { tBase: { value: rtBase.texture }, tText: { value: rtText.texture }, uFade: { value: 1 }, uTime: { value: 0 } },
+  uniforms: {
+    tBase: { value: rtBase.texture },
+    tText: { value: rtText.texture },
+    uFade: { value: 1 },
+    uShutter: { value: 0 },
+    uTime: { value: 0 }
+  },
   vertexShader: VERT, depthTest: false, depthWrite: false,
   fragmentShader: `
-    uniform sampler2D tBase, tText; uniform float uFade, uTime; varying vec2 vUv;
+    uniform sampler2D tBase, tText; uniform float uFade, uShutter, uTime; varying vec2 vUv;
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
     float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*0.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
     void main(){
       vec2 c=vUv-0.5;
-      vec2 ca=c*dot(c,c)*0.004;
+      /* chromatic aberration sedikit melebar saat whip-roll keluar */
+      vec2 ca=c*(dot(c,c)*0.004 + uShutter*0.008);
       vec3 col=vec3(texture2D(tBase,vUv+ca).r, texture2D(tBase,vUv).g, texture2D(tBase,vUv-ca).b);
       col=pow(aces(col*1.05),vec3(1.13));
       col*=clamp(1.0-dot(c,c)*0.32,0.78,1.0);
@@ -590,6 +597,15 @@ const finishMat = new THREE.ShaderMaterial({
 
       col=mix(col*12.92, 1.055*pow(col,vec3(1.0/2.4))-0.055, step(0.0031308,col));
       col+=(hash12(vUv*1200.0+fract(uTime*17.31))-0.5)*0.02*(1.0-t.a);
+
+      /* Anamorphic Shutter Eclipse: celah sinematik menutup dari atas & bawah */
+      float halfOpen=max(0.5*(1.0-uShutter), 0.0);
+      float dy=abs(vUv.y-0.5);
+      float gate=1.0-smoothstep(halfOpen-0.014, halfOpen+0.002, dy);
+      /* garis kilau perak tipis di tepi bilah shutter saat menutup */
+      float edgeFlare=exp(-pow((dy-halfOpen)/0.009, 2.0))*smoothstep(0.02, 0.25, uShutter)*(1.0-smoothstep(0.88, 1.0, uShutter));
+      col=col*gate + vec3(0.82, 0.90, 1.0)*edgeFlare*0.65;
+
       gl_FragColor=vec4(clamp(col,0.0,1.0)*uFade,1.0);
     }`
 });
@@ -734,7 +750,7 @@ function placeCamera(st) {
   const pitch = THREE.MathUtils.degToRad(st.pitch);
   const roll = THREE.MathUtils.degToRad(st.roll);
 
-  const near = clamp01((1.10 - st.zoom) / 0.40);
+  const near = clamp01((1.08 - st.zoom) / 0.38);
   const textY = bounds.min.y + size.y * 0.45;
   const ty = textY * near;
   const panX = st.sweep * size.x * 0.22;
@@ -754,7 +770,7 @@ function placeCamera(st) {
   sideLight.position.set(-st.sweep * 6, -2.5, 6);
   teethScene.environmentRotation.set(pitch * 1.4, yaw * 2.4, 0);
 
-  textScene.environmentIntensity = 0.20 + 0.80 * p;
+  textScene.environmentIntensity = 0.25 + 0.75 * p;
   const flow = st.phase * Math.PI * 2 * Math.round(st.period / 3);
   textScene.environmentRotation.set(pitch * 0.5, yaw * 0.7 + Math.sin(flow) * 0.22, 0);
   uShine.uFlow.value = flow;
@@ -797,6 +813,7 @@ function draw(st) {
   renderer.setClearColor(0x000000, 1);
 
   finishMat.uniforms.uFade.value = st.fade;
+  finishMat.uniforms.uShutter.value = st.shutter;
   finishMat.uniforms.uTime.value = st.time;
   renderer.setRenderTarget(null);
   finishQuad.render(renderer);
@@ -811,8 +828,8 @@ let previewMode = 'show', t0 = performance.now();
 function updateStatusIdle() {
   if (!model) return;
   $('status').textContent = (previewMode === 'loop'
-    ? 'Preview GIF 1:1 (6 dtk, loop mulus)'
-    : 'Preview 10 Detik 1:1 • Masuk → Orbit C–E → Siluet Keluar') + modelNote;
+    ? 'Preview Loop 1:1 (6 dtk, MP4 1080×1080)'
+    : 'Preview 10 Detik 1:1 • Whip-Roll & Shutter Eclipse Outro') + modelNote;
 }
 function setPreviewMode(m) {
   previewMode = m;
@@ -830,13 +847,58 @@ renderer.setAnimationLoop(now => {
   draw(previewMode === 'show' ? showState(Math.min(t % (CFG.showSec + 0.6), CFG.showSec)) : loopState(t));
 });
 
-/* ===== EXPORT 1080x1080 60 FPS ===== */
+/* ===== EXPORT MP4 (H.264) 1080x1080 60 FPS — KOMPATIBEL PENUH DI IPHONE ===== */
 const progress = (frac, label) => {
   $('progBar').style.width = Math.round(frac * 100) + '%';
   $('status').textContent = label;
 };
 
-async function encodeWebCodecs(stateAt, frames) {
+async function encodeMP4(stateAt, frames) {
+  if (!window.VideoEncoder) return null;
+  let lib, pickCodec;
+  try { lib = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/+esm'); } catch { return null; }
+
+  const base = { width: EXPORT_W, height: EXPORT_H, bitrate: 20_000_000, framerate: FPS };
+  for (const codec of ['avc1.640028', 'avc1.4D4028', 'avc1.420028']) {
+    try {
+      if ((await VideoEncoder.isConfigSupported({ ...base, codec })).supported) { pickCodec = codec; break; }
+    } catch {}
+  }
+  if (!pickCodec) return null;
+
+  const target = new lib.ArrayBufferTarget();
+  const muxer = new lib.Muxer({
+    target,
+    video: { codec: 'avc', width: EXPORT_W, height: EXPORT_H },
+    fastStart: 'in-memory'
+  });
+
+  let error = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error: e => { error = e; }
+  });
+  encoder.configure({ ...base, codec: pickCodec });
+
+  for (let f = 0; f < frames && !error; f++) {
+    draw(stateAt(f / FPS));
+    const frame = new VideoFrame(renderer.domElement, {
+      timestamp: Math.round(f * 1e6 / FPS),
+      duration: Math.round(1e6 / FPS)
+    });
+    encoder.encode(frame, { keyFrame: f % FPS === 0 });
+    frame.close();
+    progress((f + 1) / frames, `Merender MP4 ${f + 1}/${frames} (1080×1080, 60 FPS)…`);
+    do { await sleep(0); } while (encoder.encodeQueueSize > 4 && !error);
+  }
+  if (error) throw error;
+  await encoder.flush();
+  encoder.close();
+  muxer.finalize();
+  return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ext: 'mp4' };
+}
+
+async function encodeWebM(stateAt, frames) {
   if (!window.VideoEncoder) return null;
   let lib, pick;
   try { lib = await import('https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/+esm'); } catch { return null; }
@@ -862,20 +924,20 @@ async function encodeWebCodecs(stateAt, frames) {
     });
     encoder.encode(frame, { keyFrame: f % FPS === 0 });
     frame.close();
-    progress((f + 1) / frames, `Merender frame ${f + 1}/${frames} (1080x1080, 60 FPS)…`);
+    progress((f + 1) / frames, `Merender WebM ${f + 1}/${frames} (1080×1080, 60 FPS)…`);
     do { await sleep(0); } while (encoder.encodeQueueSize > 4 && !error);
   }
   if (error) throw error;
   await encoder.flush();
   encoder.close();
   muxer.finalize();
-  return new Blob([target.buffer], { type: 'video/webm' });
+  return { blob: new Blob([target.buffer], { type: 'video/webm' }), ext: 'webm' };
 }
 
 async function recordRealtime(stateAt, seconds) {
   if (!window.MediaRecorder || !renderer.domElement.captureStream) throw new Error('browser tidak mendukung rekam video');
-  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
-  if (!mime) throw new Error('format WebM tidak didukung');
+  const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  if (!mime) throw new Error('format video tidak didukung');
   draw(stateAt(0));
   const stream = renderer.domElement.captureStream(FPS);
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 24_000_000 });
@@ -897,7 +959,8 @@ async function recordRealtime(stateAt, seconds) {
   rec.stop();
   await done;
   stream.getTracks().forEach(t => t.stop());
-  return new Blob(chunks, { type: 'video/webm' });
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  return { blob: new Blob(chunks, { type: mime }), ext };
 }
 
 async function exportVideo(kind) {
@@ -907,7 +970,7 @@ async function exportVideo(kind) {
   const buttons = ['dlGif', 'dlVid', 'tabGif', 'tabVid'].map($);
   buttons.forEach(b => b.disabled = true);
   $('progWrap').style.display = 'block';
-  progress(0, 'Menyiapkan export…');
+  progress(0, 'Menyiapkan export MP4 1080×1080…');
 
   const seconds = kind === 'show' ? CFG.showSec : CFG.loopSec;
   const stateAt = kind === 'show' ? showState : loopState;
@@ -915,10 +978,14 @@ async function exportVideo(kind) {
   try {
     await document.fonts.load(WM_FONT).catch(() => {});
     resize(EXPORT_W);
-    const blob = await encodeWebCodecs(stateAt, seconds * FPS) || await recordRealtime(stateAt, seconds);
+    const res = await encodeMP4(stateAt, seconds * FPS)
+             || await encodeWebM(stateAt, seconds * FPS)
+             || await recordRealtime(stateAt, seconds);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = kind === 'show' ? 'castle-10s-60fps-1080x1080.webm' : 'castle-gif-loop-60fps-1080x1080.webm';
+    a.href = URL.createObjectURL(res.blob);
+    a.download = kind === 'show'
+      ? `castle-10s-60fps-1080x1080.${res.ext}`
+      : `castle-loop-6s-60fps-1080x1080.${res.ext}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     message = 'Berhasil diunduh: ' + a.download;
