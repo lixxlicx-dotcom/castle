@@ -20,6 +20,8 @@
     cursor:pointer;font:600 12.5px/1.2 system-ui,-apple-system,sans-serif;transition:all .15s}
   button:hover:not(:disabled){background:#27272a;border-color:#71717a;color:#fff}
   button.tab.on{background:#27272a;color:#fff;border-color:#a1a1aa;box-shadow:inset 0 0 0 1px #71717a}
+  button.wmBtn.off{background:#fff;color:#000;border-color:#fff}
+  button.wmBtn.off:hover:not(:disabled){background:#e4e4e7;color:#000}
   button.primary{background:#fff;color:#000;border-color:#fff}
   button.primary:hover:not(:disabled){background:#e4e4e7;color:#000}
   button:disabled{opacity:.4;cursor:not-allowed}
@@ -49,6 +51,7 @@
   <div class="row">
     <button id="tabGif" class="tab">Preview Loop (6s)</button>
     <button id="tabVid" class="tab on">Preview 10 Detik</button>
+    <button id="btnWm" class="wmBtn">Hapus WM</button>
   </div>
   <div class="row">
     <button id="dlGif" disabled>⬇ Download Loop MP4</button>
@@ -411,7 +414,18 @@ const spriteMesh = (tex, additive, parent) => {
   return m;
 };
 const wmMesh = spriteMesh(wmTex, false, hudScene);
+let hideWm = false;
 let glints = [];
+
+function setHideWm(next) {
+  hideWm = Boolean(next);
+  const btn = $('btnWm');
+  btn.classList.toggle('off', hideWm);
+  btn.textContent = hideWm ? 'WM: Off' : 'Hapus WM';
+  wmMesh.visible = !hideWm;
+  updateStatusIdle();
+}
+$('btnWm').onclick = () => { if (!exporting) setHideWm(!hideWm); };
 
 function buildGlints(teethMeshes, textMeshes, box) {
   glints.forEach(g => { g.star.material.dispose(); g.streak?.material.dispose(); });
@@ -500,9 +514,10 @@ function blink(st, g) {
 function updateGlints(st, w, h) {
   hudCam.right = w; hudCam.top = h; hudCam.updateProjectionMatrix();
   const wmW = w * 0.55;
+  wmMesh.visible = !hideWm;
   wmMesh.position.set(w * 0.5, h * 0.048, 0);
   wmMesh.scale.set(wmW, wmW * 128 / 1024, 1);
-  wmMesh.material.opacity = st.fade;
+  wmMesh.material.opacity = hideWm ? 0 : st.fade;
 
   for (const g of glints) {
     tmp.copy(g.p).project(camera);
@@ -779,7 +794,7 @@ function draw(st) {
   finishQuad.render(renderer);
 
   renderer.autoClear = false;
-  renderer.render(hudScene, hudCam);
+  if (!hideWm) renderer.render(hudScene, hudCam);
   renderer.autoClear = true;
 }
 
@@ -787,9 +802,10 @@ function draw(st) {
 let previewMode = 'show', t0 = performance.now();
 function updateStatusIdle() {
   if (!model) return;
+  const wmTag = hideWm ? ' • WM dihapus' : '';
   $('status').textContent = (previewMode === 'loop'
     ? 'Preview Loop 1:1 (6 dtk, MP4 1080×1080)'
-    : 'Preview 10 Detik 1:1 • Tengah → C ke E → Tengah') + modelNote;
+    : 'Preview 10 Detik 1:1 • Tengah → C ke E → Tengah') + wmTag + modelNote;
 }
 function setPreviewMode(m) {
   previewMode = m;
@@ -927,7 +943,7 @@ async function exportVideo(kind) {
   if (exporting || !model) return;
   exporting = true;
   setPreviewMode(kind);
-  const buttons = ['dlGif', 'dlVid', 'tabGif', 'tabVid'].map($);
+  const buttons = ['dlGif', 'dlVid', 'tabGif', 'tabVid', 'btnWm'].map($);
   buttons.forEach(b => b.disabled = true);
   $('progWrap').style.display = 'block';
   progress(0, 'Menyiapkan export…');
