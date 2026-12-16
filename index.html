@@ -6,31 +6,25 @@
 <title>CASTLE — Diamond Grillz</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{width:100%;height:100%;overflow:hidden;background:#000;font:13px/1.4 system-ui,-apple-system,sans-serif;color:#e4e4e7}
-  body.transparent{background:transparent}
-  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;font:13px/1.4 system-ui,-apple-system,sans-serif;color:#f4f4f5}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
   canvas{display:block;max-width:100%;max-height:100%}
-  #panel{position:fixed;left:14px;bottom:14px;width:296px;max-height:calc(100% - 28px);overflow:auto;padding:14px;
-    background:rgba(12,12,15,.9);backdrop-filter:blur(10px);border:1px solid #27272a;border-radius:14px;
-    display:flex;flex-direction:column;gap:8px;box-shadow:0 12px 32px rgba(0,0,0,.7)}
-  .row{display:flex;gap:6px}
-  button,select,.file{flex:1;padding:8px 10px;border-radius:8px;border:1px solid #3f3f46;background:#18181b;color:#f4f4f5;cursor:pointer;text-align:center;font:inherit;transition:background .15s,border-color .15s}
-  button:hover:not(:disabled),select:hover,.file:hover{background:#27272a;border-color:#52525b}
-  button.on{background:#f4f4f5;color:#09090b;font-weight:600;border-color:#f4f4f5}
-  button.primary{background:#2563eb;border-color:#3b82f6;color:#fff;font-weight:600}
-  button.primary:hover:not(:disabled){background:#1d4ed8}
+  #panel{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:min(340px,calc(100% - 28px));
+    padding:12px;background:rgba(10,10,12,.86);backdrop-filter:blur(12px);border:1px solid #27272a;
+    border-radius:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 12px 36px rgba(0,0,0,.85);z-index:5}
+  .row{display:flex;gap:8px}
+  button{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #3f3f46;background:#18181b;color:#fff;
+    cursor:pointer;font:600 13px/1.2 system-ui,-apple-system,sans-serif;transition:all .15s}
+  button:hover:not(:disabled){background:#27272a;border-color:#71717a}
+  button.primary{background:#fff;color:#000;border-color:#fff}
+  button.primary:hover:not(:disabled){background:#e4e4e7}
   button:disabled{opacity:.4;cursor:not-allowed}
-  label.s{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:6px;font-size:12px;color:#a1a1aa}
-  input[type=range]{width:100%;accent-color:#e4e4e7}
-  details summary{cursor:pointer;color:#a1a1aa;margin-bottom:6px;font-size:12px;user-select:none}
-  details label.s{margin-bottom:5px}
-  #status{color:#a1a1aa;font-size:12px;line-height:1.35}
   #progWrap{width:100%;height:4px;background:#27272a;border-radius:99px;overflow:hidden;display:none}
-  #progBar{width:0%;height:100%;background:#3b82f6;transition:width .08s linear}
-  body.clean #panel{display:none}
-  body.clean{cursor:none}
-  #drop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;display:none;padding:24px;border:1px dashed #52525b;border-radius:14px;background:rgba(9,9,11,.95);z-index:10}
-  #drop .file{display:block;margin-top:12px}
+  #progBar{width:0%;height:100%;background:#fff;transition:width .06s linear}
+  #status{color:#a1a1aa;font-size:11.5px;text-align:center}
+  #drop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;display:none;
+    padding:22px;border:1px dashed #52525b;border-radius:14px;background:rgba(9,9,11,.95);z-index:10}
+  .file{display:inline-block;margin-top:10px;padding:8px 14px;border-radius:8px;background:#fff;color:#000;font-weight:600;cursor:pointer}
 </style>
 <script type="importmap">
 {"imports":{
@@ -43,48 +37,17 @@
 <div id="stage"></div>
 
 <div id="drop">
-  <div>File <b>./castle.glb</b> tidak terbaca otomatis.<br>Pilih atau tarik file <b>castle.glb</b> ke halaman ini.</div>
-  <label class="file">Upload file .glb<input type="file" accept=".glb,.gltf" hidden></label>
+  <div>File <b>./castle.glb</b> tidak ditemukan.<br>Pilih file <b>castle.glb</b> secara manual:</div>
+  <label class="file">Pilih castle.glb<input type="file" accept=".glb,.gltf" hidden></label>
 </div>
 
 <div id="panel">
   <div class="row">
-    <button id="mLoop" class="on">Mode GIF (6 dtk)</button>
-    <button id="mShow">Mode 10 Detik</button>
+    <button id="dlGif" disabled>⬇ Download GIF</button>
+    <button id="dlVid" class="primary" disabled>⬇ Download 10 Detik</button>
   </div>
-  <button id="dlGif" class="primary" disabled>⬇ Download GIF Loop (60 FPS)</button>
-  <button id="dlVid" class="primary" disabled>⬇ Download Video 10 Detik (60 FPS)</button>
   <div id="progWrap"><div id="progBar"></div></div>
-  <div class="row">
-    <select id="size">
-      <option value="1080x1080">Ukuran 1080×1080 (Square)</option>
-      <option value="1080x1920">Ukuran 1080×1920 (Story/Reels)</option>
-      <option value="1920x1080">Ukuran 1920×1080 (Wide)</option>
-    </select>
-  </div>
-  <div class="row">
-    <button id="alpha">Latar: Hitam</button>
-    <button id="hide">Bersih (H)</button>
-  </div>
-  <div class="row">
-    <label class="file">Ganti File .glb<input type="file" accept=".glb,.gltf" hidden></label>
-  </div>
-  <details>
-    <summary>Pengaturan Visual & Kamera</summary>
-    <div class="row" style="margin-bottom:6px">
-      <button id="rotY">Putar Y 90°</button>
-      <button id="rotX">Putar X 90°</button>
-    </div>
-    <label class="s">Gerak Kamera<input type="range" id="panRange" min="10" max="42" step="1" value="26"></label>
-    <label class="s">Exposure<input type="range" id="expo" min="0.5" max="1.8" step="0.01" value="1.05"></label>
-    <label class="s">Bloom<input type="range" id="bloom" min="0" max="1.2" step="0.01" value="0.42"></label>
-    <label class="s">Blink Diamond<input type="range" id="glint" min="0" max="2" step="0.01" value="1.05"></label>
-    <label class="s">Area Bawah<input type="range" id="cLo" min="0" max="1" step="0.005" value="0.34"></label>
-    <label class="s">Area Atas<input type="range" id="cHi" min="0" max="1" step="0.005" value="0.58"></label>
-    <label class="s">Area Depan<input type="range" id="cZ" min="0" max="1" step="0.005" value="0.6"></label>
-    <div class="row"><button id="showMask">Cek Area Tulisan</button></div>
-  </details>
-  <div id="status">Memuat…</div>
+  <div id="status">Memuat castle.glb…</div>
 </div>
 
 <script type="module">
@@ -98,10 +61,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-const CFG = { maxAngle: 26, loopSec: 6, showSec: 10, modelWidth: 10, fov: 25 };
 
-/* ===== EASING HALUS ANTI-KAKU ===== */
+// Ukuran video persis 9:16 portrait (1080x1920) seperti video referensi
+const EXPORT_W = 1080;
+const EXPORT_H = 1920;
+const CFG = { loopSec: 6, showSec: 10, modelWidth: 10, fov: 24 };
+
 const clamp01 = v => Math.min(1, Math.max(0, v));
 const smoother = (a, b, t) => {
   const x = clamp01((t - a) / (b - a));
@@ -109,37 +74,38 @@ const smoother = (a, b, t) => {
 };
 const sineInOut = x => -(Math.cos(Math.PI * clamp01(x)) - 1) / 2;
 
-/* ===== TIMELINE KAMERA ===== */
+/* ===== TIMELINE KAMERA (MENYOROT HURUF C SAMPAI E TERUS-MENERUS) ===== */
+// Mode GIF (6 detik seamless loop): menyapu C -> E -> C dengan fokus penuh pada huruf
 function loopState(t) {
   const p = (t % CFG.loopSec) / CFG.loopSec;
-  const wave = -Math.cos(p * Math.PI * 2);
-  const centerFocus = Math.cos(wave * Math.PI * 0.5);
+  const sweep = -Math.cos(p * Math.PI * 2); // -1 (huruf C) .. +1 (huruf E) .. -1 (huruf C)
   return {
-    angle: wave * CFG.maxAngle,
-    tiltY: Math.sin(p * Math.PI * 4) * 0.06,
-    zoom: 1.03 - 0.10 * (centerFocus * centerFocus),
+    sweep,                                   // posisi geser fokus dari C (-1) ke E (+1)
+    angle: sweep * 24,                       // sudut kamera mengikuti dari C ke E
+    tiltY: Math.sin(p * Math.PI * 4) * 0.08,
+    zoom: 0.90 + 0.05 * Math.cos(p * Math.PI * 2), // zoom dekat menyorot tulisan CASTLE
     fade: 1,
     phase: p
   };
 }
 
+// Mode 10 Detik: Intro halus -> Sorot C ke E -> Sapu balik E ke C -> Outro halus
 function showState(t) {
-  let pan;
-  if (t < 5.2) {
-    pan = -1 + 2 * sineInOut(t / 5.2);
+  let sweep;
+  if (t < 5.0) {
+    sweep = -1 + 2 * sineInOut(t / 5.0);     // C (-1) menuju E (+1)
   } else {
-    pan = 1 - sineInOut((t - 5.2) / 4.8);
+    sweep = 1 - 2 * sineInOut((t - 5.0) / 5.0); // E (+1) kembali menyapu ke C (-1)
   }
-
-  const introZoom = 0.26 * (1 - smoother(0.0, 2.0, t));
-  const midZoom   = -0.10 * Math.sin(Math.PI * smoother(1.5, 8.5, t));
-  const outroZoom = 0.24 * smoother(8.2, 10.0, t);
-  const fade = smoother(0.0, 1.2, t) * (1 - smoother(8.6, 10.0, t));
+  const introZoom = 0.22 * (1 - smoother(0.0, 1.8, t));
+  const outroZoom = 0.22 * smoother(8.2, 10.0, t);
+  const fade = smoother(0.0, 1.1, t) * (1 - smoother(8.7, 10.0, t));
 
   return {
-    angle: pan * CFG.maxAngle,
-    tiltY: Math.sin(t * 0.9) * 0.05,
-    zoom: 1.0 + introZoom + midZoom + outroZoom,
+    sweep,
+    angle: sweep * 25,
+    tiltY: Math.sin(t * 1.1) * 0.07,
+    zoom: 0.88 + introZoom + outroZoom,
     fade,
     phase: t / CFG.showSec
   };
@@ -148,21 +114,22 @@ function showState(t) {
 /* ===== RENDERER ===== */
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
-  alpha: true,
+  alpha: false,
   powerPreference: 'high-performance',
   preserveDrawingBuffer: true
 });
-renderer.setClearColor(0x000000, 0);
+renderer.setClearColor(0x000000, 1);
 $('stage').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(CFG.fov, 1, 0.1, 500);
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(CFG.fov, EXPORT_W / EXPORT_H, 0.1, 500);
 
-/* ===== STUDIO ENVIRONMENT KONTRAS TINGGI ===== */
-function makeEnvironment() {
+/* ===== ENVIRONMENT STUDIO HIGH-CONTRAST CHROME + BIAS BIRU/EMAS (ALA VIDEO LOTTIE) ===== */
+function makeChromeEnvironment() {
   const env = new THREE.Scene();
-  env.background = new THREE.Color(0x030304);
-  const box = (w, h, power, az, el, tint = 0xffffff) => {
+  env.background = new THREE.Color(0x000000); // Hitam pekat agar pantulan chrome kontras tajam!
+  const strip = (w, h, power, az, el, tint = 0xffffff) => {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide })
@@ -172,33 +139,36 @@ function makeEnvironment() {
     m.lookAt(0, 0, 0);
     env.add(m);
   };
-  box(1.1, 11, 7.5, -36,  4);
-  box(0.45, 9, 11.0, 16,  0);
-  box(2.2,  8, 2.8,  60, 10, 0xe2ebff);
-  box(0.8, 10, 6.0, -82,  0);
-  box(0.8, 10, 6.0,  90,  0, 0xfff3e6);
-  box(12,   3, 4.2,   0, 60);
-  box(12, 1.2, 1.2,   0, -35);
-  box(14,   2, 0.65,  0, 18);
+  // Strip cahaya tajam dengan sentuhan biru es & emas hangat di pinggir bevel huruf
+  strip(0.9,  12, 14.0, -32,  6, 0xffffff);
+  strip(0.4,  11, 18.0,  14,  0, 0xdbeafe); // pantulan biru es
+  strip(0.6,  11, 12.0,  46, -8, 0xfef3c7); // pantulan emas hangat
+  strip(1.1,  12, 10.0, -72,  0, 0x93c5fd);
+  strip(1.1,  12, 10.0,  78,  0, 0xfde68a);
+  strip(14,   2.2, 8.0,   0, 58, 0xffffff); // highlight atas huruf
+  strip(14,   1.4, 4.5,   0,-42, 0xcbd5e1); // highlight bawah huruf
+  strip(2.0,  10,  9.0, 155, 12, 0xffffff);
+  strip(2.0,  10,  9.0,-155, 12, 0xe0f2fe);
+
   const pm = new THREE.PMREMGenerator(renderer);
-  const tex = pm.fromScene(env, 0.02).texture;
+  const tex = pm.fromScene(env, 0.015).texture;
   pm.dispose();
   return tex;
 }
-scene.environment = makeEnvironment();
-scene.environmentIntensity = 1.3;
+scene.environment = makeChromeEnvironment();
+scene.environmentIntensity = 1.65;
 
-const keyLight = new THREE.PointLight(0xffffff, 55, 0, 1.8);
-const rimLight = new THREE.PointLight(0xdbe8ff, 38, 0, 1.8);
-const spot     = new THREE.SpotLight(0xffffff, 260, 0, Math.PI / 9, 0.85, 1.8);
-scene.add(keyLight, rimLight, spot, spot.target, new THREE.AmbientLight(0xffffff, 0.18));
+// Lampu sorot khusus yang menyapu tulisan CASTLE
+const sweepSpot = new THREE.SpotLight(0xffffff, 420, 0, Math.PI / 11, 0.65, 1.6);
+const fillLight = new THREE.PointLight(0xdbeafe, 65, 0, 1.7);
+const warmRim   = new THREE.PointLight(0xfef3c7, 55, 0, 1.7);
+scene.add(sweepSpot, sweepSpot.target, fillLight, warmRim, new THREE.AmbientLight(0xffffff, 0.08));
 
-/* ===== MATERIAL CHROME & DIAMOND ===== */
+/* ===== MATERIAL MIRROR CHROME & ICED DIAMOND ===== */
 const shared = {
   uLight: { value: new THREE.Vector3(0, 0, 1) },
   uLo:    { value: 0.34 }, uHi: { value: 0.58 }, uZ: { value: 0.6 },
   uMin:   { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) },
-  uMask:  { value: 0 },
 };
 
 function patchMaterial(src, mode) {
@@ -212,13 +182,15 @@ function patchMaterial(src, mode) {
   m.defines = { STANDARD: '', PHYSICAL: '' };
   if (mode === 'text') {
     m.map = m.metalnessMap = m.roughnessMap = m.emissiveMap = null;
-    m.color.set(0xecedf0);
+    m.color.set(0xffffff);
     m.emissive.set(0x000000);
     m.metalness = 1.0;
-    m.roughness = 0.06;
+    m.roughness = 0.035; // Super mirror chrome seperti video referensi
+    m.clearcoat = 1.0;
+    m.clearcoatRoughness = 0.03;
   } else {
-    m.metalness = m.metalnessMap ? 1 : Math.max(src.metalness ?? 0, 0.88);
-    m.roughness = m.roughnessMap ? 0.55 : Math.min(src.roughness ?? 1, 0.18);
+    m.metalness = 0.92;
+    m.roughness = 0.14;
     m.userData.sparkle = true;
   }
 
@@ -229,7 +201,7 @@ function patchMaterial(src, mode) {
       '#include <project_vertex>\n vW = (modelMatrix * vec4(transformed,1.0)).xyz;'
     );
     let fs = `varying vec3 vW;
-      uniform vec3 uLight,uMin,uSize; uniform float uLo,uHi,uZ,uMask;
+      uniform vec3 uLight,uMin,uSize; uniform float uLo,uHi,uZ;
       vec3 h3(vec3 p){
         p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
         return fract(sin(p)*43758.5453);
@@ -242,30 +214,30 @@ function patchMaterial(src, mode) {
 
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
       float tA = textArea();
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84,0.86,0.89), tA);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.97, 1.0), tA);`);
     fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor, 0.06, tA);`);
+      roughnessFactor = mix(roughnessFactor, 0.035, tA);`);
     fs = fs.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       metalnessFactor = mix(metalnessFactor, 1.0, tA);`);
 
+    // Facet berlian berkilau tajam + glint kecil pada permukaan huruf
     fs = fs.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
-        vec3 r = h3(floor(vW * 16.0));
+        vec3 r = h3(floor(vW * 20.0));
         vec3 Nw = inverseTransformDirection(normal, viewMatrix);
         vec3 Vw = normalize(cameraPosition - vW);
-        vec3 fN = normalize(Nw + (r - 0.5) * 1.15);
-        float s = pow(max(dot(reflect(-Vw, fN), uLight), 0.0), 72.0);
-        totalEmissiveRadiance += vec3(0.90, 0.95, 1.0) * s * 3.8 * ${m.userData.sparkle ? '(1.0 - tA)' : '0.0'};
+        vec3 fN = normalize(Nw + (r - 0.5) * 1.25);
+        float s = pow(max(dot(reflect(-Vw, fN), uLight), 0.0), 64.0);
+        vec3 tint = mix(vec3(0.88, 0.95, 1.0), vec3(1.0, 0.94, 0.85), r.x);
+        totalEmissiveRadiance += tint * s * 5.2 * ${m.userData.sparkle ? '(1.0 - tA)' : '0.0'};
       }`);
-    fs = fs.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.1, 0.45), uMask * tA);`);
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => 'castle-clean-' + mode;
+  m.customProgramCacheKey = () => 'castle-mirror-' + mode;
   return m;
 }
 
-/* ===== EFEK BLINK DIAMOND KECIL & TAJAM ===== */
+/* ===== BLINK DIAMOND RAME & TAJAM (STAR + ANAMORPHIC HORIZONTAL STREAK) ===== */
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'));
@@ -280,7 +252,7 @@ function drawStar(g) {
   const glow = (r, a) => {
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
     gr.addColorStop(0, `rgba(255,255,255,${a})`);
-    gr.addColorStop(0.25, `rgba(220,236,255,${a * 0.4})`);
+    gr.addColorStop(0.28, `rgba(215,235,255,${a * 0.45})`);
     gr.addColorStop(1, 'rgba(180,210,255,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
   };
@@ -288,27 +260,27 @@ function drawStar(g) {
     g.save(); g.rotate(deg * Math.PI / 180); g.scale(len, wid);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     gr.addColorStop(0, `rgba(255,255,255,${a})`);
-    gr.addColorStop(0.3, `rgba(230,242,255,${a * 0.45})`);
+    gr.addColorStop(0.32, `rgba(230,244,255,${a * 0.5})`);
     gr.addColorStop(1, 'rgba(200,225,255,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
     g.restore();
   };
-  glow(36, 0.5);
-  glow(12, 1.0);
-  spike(0, 118, 1.4, 0.95);
-  spike(90, 92, 1.3, 0.85);
-  spike(-45, 52, 1.0, 0.55);
-  spike(45, 52, 1.0, 0.55);
+  glow(38, 0.6);
+  glow(13, 1.0);
+  spike(0, 124, 1.3, 1.0);
+  spike(90, 96, 1.2, 0.9);
+  spike(-45, 58, 0.9, 0.65);
+  spike(45, 58, 0.9, 0.65);
 }
 
 function drawStreak(g) {
   g.translate(256, 16);
   g.globalCompositeOperation = 'lighter';
-  for (const [wid, a] of [[0.9, 0.95], [3.5, 0.16]]) {
-    g.save(); g.scale(250, wid);
+  for (const [wid, a] of [[0.85, 1.0], [3.2, 0.2]]) {
+    g.save(); g.scale(254, wid);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gr.addColorStop(0, `rgba(245,250,255,${a})`);
-    gr.addColorStop(0.45, `rgba(200,225,255,${a * 0.35})`);
+    gr.addColorStop(0, `rgba(255,255,255,${a})`);
+    gr.addColorStop(0.45, `rgba(200,228,255,${a * 0.4})`);
     gr.addColorStop(1, 'rgba(160,200,255,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
     g.restore();
@@ -316,7 +288,7 @@ function drawStreak(g) {
 }
 
 function blinkIntensity(angleDeg, phase, g) {
-  const x = (angleDeg / 26) * g.freq + phase * Math.PI * 2 * g.rate + g.seed;
+  const x = (angleDeg / 24) * g.freq + phase * Math.PI * 2 * g.rate + g.seed;
   return Math.pow(Math.max(0, Math.sin(x)), g.sharp);
 }
 
@@ -338,124 +310,140 @@ let glints = [];
 function buildGlints(model) {
   glints = [];
   glintScene.clear();
-  const N = 85, front = new Map(), pts = [], v = new THREE.Vector3();
+  const N = 90, front = new Map(), pts = [], v = new THREE.Vector3();
   const min = shared.uMin.value, size = shared.uSize.value;
   const cell = p => Math.floor((p.x - min.x) / size.x * N) + ',' + Math.floor((p.y - min.y) / size.y * N);
 
   model.traverse(o => {
     if (!o.isMesh) return;
     const pos = o.geometry.attributes.position, nor = o.geometry.attributes.normal;
-    const step = Math.max(1, Math.floor(pos.count / 35000));
+    const step = Math.max(1, Math.floor(pos.count / 40000));
     const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < pos.count; i += step) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
       const n = nor ? new THREE.Vector3().fromBufferAttribute(nor, i).applyMatrix3(nm).normalize() : new THREE.Vector3(0, 0, 1);
       const k = cell(v);
       front.set(k, Math.max(front.get(k) ?? -1e9, v.z));
-      if (n.z > 0.45) pts.push({ p: v.clone(), n, text: o.userData.isText });
+      if (n.z > 0.35) pts.push({ p: v.clone(), n, text: o.userData.isText });
     }
   });
 
-  const vis = pts.filter(a => a.p.z > front.get(cell(a.p)) - size.z * 0.03);
-  let seed = 11;
+  const vis = pts.filter(a => a.p.z > front.get(cell(a.p)) - size.z * 0.035);
+  let seed = 19;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const inText = a => {
     const q = (a.p.y - min.y) / size.y;
     return a.text || (q > shared.uLo.value && q < shared.uHi.value);
   };
 
+  // Dibuat lebih rame (~64 titik glint aktif) di seluruh berlian dan huruf CASTLE
   const pick = (list, count, minDist, isText) => {
     let tries = 0, got = 0;
-    while (got < count && tries++ < 4000 && list.length) {
+    while (got < count && tries++ < 6000 && list.length) {
       const a = list[Math.floor(rnd() * list.length)];
       if (glints.some(g => g.p.distanceTo(a.p) < minDist)) continue;
-      const hero = got < (isText ? 2 : 3);
+      const hero = got < (isText ? 5 : 8);
       glints.push({
         p: a.p,
         n: a.n,
         star: sprite(starTex),
         streak: hero ? sprite(streakTex) : null,
-        size: hero ? 0.85 : 0.32 + rnd() * 0.35,
+        size: hero ? 0.92 : 0.28 + rnd() * 0.42,
         seed: rnd() * 6.283,
-        freq: 4.5 + rnd() * 7.5,
-        rate: 1 + Math.floor(rnd() * 2),
-        sharp: hero ? 22 : 14
+        freq: 5.5 + rnd() * 9.0,
+        rate: 2 + Math.floor(rnd() * 3), // berkedip lebih hidup & rame
+        sharp: hero ? 16 : 10
       });
       got++;
     }
   };
 
   const letters = vis.filter(inText);
-  const mid = min.y + size.y * (shared.uLo.value + shared.uHi.value) / 2;
-  const half = size.y * (shared.uHi.value - shared.uLo.value) / 2;
-  pick(letters.filter(a => Math.abs(a.p.y - mid) > half * 0.55), 8, size.x * 0.08, true);
-  pick(vis.filter(a => !inText(a)), 18, size.x * 0.075, false);
+  pick(letters, 22, size.x * 0.042, true);
+  pick(vis.filter(a => !inText(a)), 42, size.x * 0.042, false);
 }
 
 const tmp = new THREE.Vector3(), toCam = new THREE.Vector3();
 function updateGlints(st, w, h) {
   glintCam.right = w; glintCam.top = h; glintCam.updateProjectionMatrix();
-  const unit = Math.min(w, h), k = +$('glint').value;
+  const unit = Math.min(w, h);
   for (const g of glints) {
     tmp.copy(g.p).project(camera);
     toCam.copy(camera.position).sub(g.p).normalize();
-    const facing = clamp01((toCam.dot(g.n) - 0.25) * 2.2);
-    const i = blinkIntensity(st.angle, st.phase, g) * facing * k;
+    const facing = clamp01((toCam.dot(g.n) - 0.15) * 2.4);
+    const i = blinkIntensity(st.angle, st.phase, g) * facing * 1.25;
     const x = (tmp.x * 0.5 + 0.5) * w, y = (tmp.y * 0.5 + 0.5) * h;
 
-    g.star.visible = i > 0.02;
-    const s = unit * 0.068 * g.size * (0.4 + 0.6 * Math.min(i, 1));
+    g.star.visible = i > 0.015;
+    const s = unit * 0.072 * g.size * (0.42 + 0.58 * Math.min(i, 1));
     g.star.position.set(x, y, 0);
     g.star.scale.set(s, s, 1);
-    g.star.material.color.setScalar(i * 2.0);
+    g.star.material.color.setScalar(i * 2.3);
 
     if (g.streak) {
-      g.streak.visible = i > 0.08;
+      g.streak.visible = i > 0.06;
       g.streak.position.set(x, y, 0);
-      g.streak.scale.set(unit * 0.65 * (0.35 + 0.65 * Math.min(i, 1)), unit * 0.012, 1);
-      g.streak.material.color.setScalar(i * i * 1.15);
+      g.streak.scale.set(unit * 0.78 * (0.35 + 0.65 * Math.min(i, 1)), unit * 0.011, 1);
+      g.streak.material.color.setScalar(i * i * 1.35);
     }
   }
 }
 
-/* ===== POST-PROCESSING ===== */
+/* ===== POST-PROCESSING: SHINY CHROME + SOFT VIDEO DREAM BLUR / HALATION ===== */
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, rt);
 composer.renderToScreen = false;
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.38, 1.55);
+// Threshold tinggi (1.45) supaya huruf CASTLE tetap tajam mengilap (tidak berkabut seperti sebelumnya)
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.35, 1.45);
 composer.addPass(bloom);
 
-const maskRT = new THREE.WebGLRenderTarget(1, 1);
-const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-class OutputFade extends Pass {
+// Shader akhir: menambahkan efek soft-glow/blur kamera video grillz + kontras tinggi
+class VideoFinishPass extends Pass {
   constructor() {
     super();
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: null }, tMask: { value: null }, uFade: { value: 1 }, uExp: { value: 1 }, uAlpha: { value: 0 } },
+      uniforms: { tColor: { value: null }, uFade: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tColor,tMask; uniform float uFade,uExp,uAlpha; varying vec2 vUv;
+      fragmentShader: `
+        uniform sampler2D tColor;
+        uniform float uFade;
+        uniform vec2 uRes;
+        varying vec2 vUv;
         vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
         void main(){
-          vec3 c = aces(texture2D(tColor,vUv).rgb * uExp * 0.88);
-          c = mix(c*12.92, 1.055*pow(c,vec3(1./2.4))-0.055, step(0.0031308,c));
-          float a = 1.0;
-          if(uAlpha>0.5) a = max(texture2D(tMask,vUv).r, max(c.r,max(c.g,c.b)));
-          gl_FragColor = vec4(c*uFade, a*uFade + (1.0-uFade)*(1.0-uAlpha));
+          vec2 px = 1.0 / uRes;
+          vec3 sharp = texture2D(tColor, vUv).rgb;
+          // Soft camera halation / dream blur (8-tap radial blur halus ala kamera video grillz)
+          vec3 blur = sharp * 0.28;
+          blur += texture2D(tColor, vUv + vec2( 2.5,  0.0) * px).rgb * 0.11;
+          blur += texture2D(tColor, vUv + vec2(-2.5,  0.0) * px).rgb * 0.11;
+          blur += texture2D(tColor, vUv + vec2( 0.0,  2.5) * px).rgb * 0.11;
+          blur += texture2D(tColor, vUv + vec2( 0.0, -2.5) * px).rgb * 0.11;
+          blur += texture2D(tColor, vUv + vec2( 4.5,  4.5) * px).rgb * 0.07;
+          blur += texture2D(tColor, vUv + vec2(-4.5,  4.5) * px).rgb * 0.07;
+          blur += texture2D(tColor, vUv + vec2( 4.5, -4.5) * px).rgb * 0.07;
+          blur += texture2D(tColor, vUv + vec2(-4.5, -4.5) * px).rgb * 0.07;
+
+          // Campurkan detail tajam dengan soft blur halation + tingkatkan kontras hitam-putih
+          vec3 col = mix(sharp, blur, 0.26) + max(blur - 0.55, 0.0) * 0.35;
+          col = aces(col * 1.12);
+          col = pow(max(col, 0.0), vec3(1.06)); // Kontras pekat biar hitam tetap hitam
+          col = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
+          gl_FragColor = vec4(col * uFade, 1.0);
         }`,
       depthTest: false, depthWrite: false
     });
     this.fsq = new FullScreenQuad(this.mat);
   }
 }
-const output = new OutputFade();
+const finishPass = new VideoFinishPass();
 
 /* ===== MODEL LOADER ===== */
 const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
 const loader = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
 const holder = new THREE.Group(); scene.add(holder);
-let model = null, rot = { x: +params.get('rx') || 0, y: +params.get('ry') || 0 };
+let model = null;
 const TEXT_RE = /castle|text|letter|font|word|tulisan|huruf/i;
 
 function setupModel(gltfScene) {
@@ -480,32 +468,28 @@ function setupModel(gltfScene) {
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     o.material = patchMaterial(o.userData.src, !named ? 'auto' : flags[i] ? 'text' : 'diamond');
   });
-  fitModel();
-  $('drop').style.display = 'none';
-  $('dlGif').disabled = $('dlVid').disabled = false;
-  $('status').textContent = 'Model siap! Pilih Mode GIF atau Mode 10 Detik, lalu klik Download.';
-  resetClock();
-}
 
-function fitModel() {
-  model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.scale.setScalar(1);
-  holder.rotation.set(THREE.MathUtils.degToRad(rot.x), THREE.MathUtils.degToRad(rot.y), 0);
-  holder.scale.setScalar(1); holder.position.set(0, 0, 0);
   holder.updateMatrixWorld(true);
   let box = new THREE.Box3().setFromObject(holder, true);
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   const s = CFG.modelWidth / Math.max(size.x, size.y);
-  holder.scale.setScalar(s); holder.position.copy(centre).multiplyScalar(-s);
+  holder.scale.setScalar(s);
+  holder.position.copy(centre).multiplyScalar(-s);
   holder.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(holder, true);
   shared.uMin.value.copy(box.min);
   box.getSize(shared.uSize.value);
+
   buildGlints(holder);
+  $('drop').style.display = 'none';
+  $('dlGif').disabled = $('dlVid').disabled = false;
+  $('status').textContent = 'Siap! Klik Download GIF atau Download 10 Detik (1080×1920 60 FPS).';
+  t0 = performance.now();
 }
 
 const fail = why => { $('drop').style.display = 'block'; $('status').textContent = why; };
-loader.load('./castle.glb', g => setupModel(g.scene), undefined,
-  () => fail('castle.glb tidak terbaca otomatis. Upload manual file .glb kamu.'));
+loader.load('./castle.glb?v=' + Date.now(), g => setupModel(g.scene), undefined,
+  () => fail('castle.glb tidak terbaca. Pilih file castle.glb secara manual.'));
 
 function loadFile(file) {
   if (!file) return;
@@ -517,41 +501,59 @@ document.querySelectorAll('input[type=file]').forEach(i => i.onchange = () => { 
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
 
-/* ===== UKURAN, KAMERA, RENDER ===== */
-let W = 1, H = 1, exporting = false;
+/* ===== UKURAN PREVIEW & EXPORT (9:16 PORTRAIT SEPERTI VIDEO REFERENSI) ===== */
+let W = EXPORT_W, H = EXPORT_H, exporting = false;
 function resize(customW, customH) {
-  const dpr = Math.min(devicePixelRatio, 2);
-  if (customW && customH) { W = customW; H = customH; }
-  else { W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr); }
-  renderer.setPixelRatio(1);
-  renderer.setSize(W, H, false);
-  Object.assign(renderer.domElement.style, (customW && customH)
-    ? { width: 'auto', height: 'auto' } : { width: innerWidth + 'px', height: innerHeight + 'px' });
+  if (customW && customH) {
+    W = customW; H = customH;
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+    Object.assign(renderer.domElement.style, { width: 'auto', height: 'auto' });
+  } else {
+    const aspect = EXPORT_W / EXPORT_H;
+    let cssH = innerHeight;
+    let cssW = cssH * aspect;
+    if (cssW > innerWidth) { cssW = innerWidth; cssH = cssW / aspect; }
+    const dpr = Math.min(devicePixelRatio, 2);
+    W = Math.round(cssW * dpr);
+    H = Math.round(cssH * dpr);
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+    Object.assign(renderer.domElement.style, { width: cssW + 'px', height: cssH + 'px' });
+  }
   composer.setPixelRatio(1);
   composer.setSize(W, H);
-  maskRT.setSize(W, H);
+  finishPass.mat.uniforms.uRes.value.set(W, H);
   camera.aspect = W / H;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', () => { if (!exporting) resize(); });
 
+/* ===== KAMERA & LAMPU MENYOROT HURUF C SAMPAI E ===== */
 function placeCamera(st) {
-  const size = shared.uSize.value, tan = Math.tan(THREE.MathUtils.degToRad(CFG.fov / 2));
-  const base = Math.max(size.y / 2 / tan, size.x / 2 / (tan * camera.aspect)) * 1.24 + size.z / 2;
-  const d = base * st.zoom, a = THREE.MathUtils.degToRad(st.angle);
-  const lift = shared.uMin.value.y + size.y * (shared.uLo.value + shared.uHi.value) / 2;
-  const target = new THREE.Vector3(0, lift * 0.45, 0);
+  const size = shared.uSize.value;
+  const tan = Math.tan(THREE.MathUtils.degToRad(CFG.fov / 2));
+  // Jarak kamera disesuaikan agar tulisan CASTLE terlihat besar, jelas, dan fokus di layar 9:16
+  const base = (size.x / 2 / (tan * camera.aspect)) * 0.92 + size.z / 2;
+  const d = base * st.zoom;
+  const a = THREE.MathUtils.degToRad(st.angle);
 
-  camera.position.set(Math.sin(a) * d, target.y + (st.tiltY || 0), Math.cos(a) * d);
+  // Titik fokus (target) menyapu dari sisi huruf C (-x) ke sisi huruf E (+x) secara terus-menerus
+  const textY = shared.uMin.value.y + size.y * 0.46;
+  const panX = st.sweep * (size.x * 0.24);
+  const target = new THREE.Vector3(panX, textY, 0);
+
+  camera.position.set(panX + Math.sin(a) * d, textY + st.tiltY, Math.cos(a) * d);
   camera.lookAt(target);
 
-  const s = st.angle / CFG.maxAngle;
-  keyLight.position.set(s * 7.5, 2.6, 5.5);
-  rimLight.position.set(-s * 8.0, -2.0, 3.2);
-  spot.position.set(s * 3.2, 5.0, 10.5);
-  spot.target.position.set(s * 5.2, target.y, 0);
-  scene.environmentRotation.y = a * 1.65;
-  shared.uLight.value.set(Math.sin(a * 2.1), 0.32, Math.cos(a * 2.1)).normalize();
+  // Sorotan lampu bergerak dari huruf C ke E mengikuti kamera agar kilap chrome menyapu tiap huruf
+  sweepSpot.position.set(panX * 1.4, textY + 1.8, 9.5);
+  sweepSpot.target.position.set(panX * 1.6, textY, 0);
+  fillLight.position.set(-panX * 1.5, textY + 2.2, 5.5);
+  warmRim.position.set(panX * 1.5, textY - 2.2, 4.5);
+
+  scene.environmentRotation.y = a * 2.1;
+  shared.uLight.value.set(Math.sin(a * 2.4), 0.25, Math.cos(a * 2.4)).normalize();
 }
 
 function draw(st) {
@@ -565,72 +567,52 @@ function draw(st) {
   renderer.render(glintScene, glintCam);
   renderer.autoClear = true;
 
-  const alpha = transparent && !exporting;
-  if (alpha) {
-    scene.overrideMaterial = maskMat;
-    renderer.setRenderTarget(maskRT); renderer.clear(); renderer.render(scene, camera);
-    scene.overrideMaterial = null;
-  }
-  const u = output.mat.uniforms;
-  u.tColor.value = composer.readBuffer.texture;
-  u.tMask.value = maskRT.texture;
-  u.uFade.value = st.fade;
-  u.uAlpha.value = alpha ? 1 : 0;
-  u.uExp.value = +$('expo').value;
+  finishPass.mat.uniforms.tColor.value = composer.readBuffer.texture;
+  finishPass.mat.uniforms.uFade.value = st.fade;
   renderer.setRenderTarget(null);
-  output.fsq.render(renderer);
+  finishPass.fsq.render(renderer);
 }
 
 /* ===== PREVIEW LOOP ===== */
-let mode = params.get('mode') === 'show' ? 'show' : 'loop', t0 = performance.now();
-function resetClock() { t0 = performance.now(); }
-function setMode(m) {
-  mode = m; resetClock();
-  $('mLoop').classList.toggle('on', m === 'loop');
-  $('mShow').classList.toggle('on', m === 'show');
-}
-$('mLoop').onclick = () => setMode('loop');
-$('mShow').onclick = () => setMode('show');
-
+let previewMode = 'show', t0 = performance.now();
 renderer.setAnimationLoop(now => {
   if (exporting) return;
   const t = Math.max(0, (now - t0) / 1000);
-  if (mode === 'show') {
-    draw(showState(Math.min(t % (CFG.showSec + 0.5), CFG.showSec)));
+  if (previewMode === 'show') {
+    draw(showState(Math.min(t % (CFG.showSec + 0.4), CFG.showSec)));
   } else {
     draw(loopState(t));
   }
 });
 
-/* ===== OFFLINE DETERMINISTIC 60 FPS RENDERER ===== */
+/* ===== EXPORT 60 FPS OFFLINE (ANTI-LAG & UKURAN PERSIS 1080x1920) ===== */
 async function exportVideo(kind) {
   if (exporting || !model) return;
   if (!window.MediaRecorder || !renderer.domElement.captureStream) {
-    $('status').textContent = 'Browser tidak mendukung perekaman. Gunakan Chrome atau Edge.';
+    $('status').textContent = 'Browser tidak mendukung download video. Gunakan Chrome/Edge/Safari terbaru.';
     return;
   }
   const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
     .find(t => MediaRecorder.isTypeSupported(t));
-  if (!mime) { $('status').textContent = 'Format video tidak didukung browser ini.'; return; }
+  if (!mime) { $('status').textContent = 'Format video tidak didukung di browser ini.'; return; }
 
   exporting = true;
-  setMode(kind);
+  previewMode = kind;
   $('dlGif').disabled = $('dlVid').disabled = true;
   $('progWrap').style.display = 'block';
   $('progBar').style.width = '0%';
 
-  const [w, h] = $('size').value.split('x').map(Number);
   const fps = 60;
   const dur = kind === 'show' ? CFG.showSec : CFG.loopSec;
   const totalFrames = dur * fps;
   const frameIntervalMs = 1000 / fps;
 
-  resize(w, h);
+  resize(EXPORT_W, EXPORT_H);
   draw(kind === 'show' ? showState(0) : loopState(0));
 
   const stream = renderer.domElement.captureStream(0);
   const track = stream.getVideoTracks()[0];
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 24_000_000 });
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 26_000_000 });
   const chunks = [];
   rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
@@ -640,12 +622,10 @@ async function exportVideo(kind) {
   for (let f = 0; f < totalFrames; f++) {
     const simTime = f / fps;
     draw(kind === 'show' ? showState(simTime) : loopState(simTime));
-    if (track && typeof track.requestFrame === 'function') {
-      track.requestFrame();
-    }
+    if (track && typeof track.requestFrame === 'function') track.requestFrame();
     const pct = Math.round(((f + 1) / totalFrames) * 100);
     $('progBar').style.width = pct + '%';
-    $('status').textContent = `Merender 60 FPS: ${pct}% (${f + 1}/${totalFrames} frame)…`;
+    $('status').textContent = `Merender ${pct}% (${f + 1}/${totalFrames} frame — 60 FPS)…`;
     await new Promise(r => setTimeout(r, frameIntervalMs));
   }
 
@@ -657,51 +637,21 @@ async function exportVideo(kind) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = kind === 'show'
-    ? `castle-showcase-10s-60fps-${w}x${h}.webm`
-    : `castle-gif-loop-60fps-${w}x${h}.webm`;
+  a.download = kind === 'show' ? 'castle-10s-60fps-1080x1920.webm' : 'castle-gif-loop-60fps-1080x1920.webm';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 
   exporting = false;
   resize();
-  resetClock();
+  t0 = performance.now();
   $('dlGif').disabled = $('dlVid').disabled = false;
   $('progWrap').style.display = 'none';
-  $('status').textContent = `Selesai! Tersimpan: ${a.download}`;
+  $('status').textContent = 'Berhasil diunduh: ' + a.download;
 }
 
 $('dlGif').onclick = () => exportVideo('loop');
 $('dlVid').onclick = () => exportVideo('show');
 
-/* ===== UI CONTROLS ===== */
-let transparent = false;
-function setTransparent(v) {
-  transparent = v;
-  document.documentElement.style.background = v ? 'transparent' : '#000';
-  document.body.classList.toggle('transparent', v);
-  $('alpha').textContent = v ? 'Latar: Transparan' : 'Latar: Hitam';
-}
-$('alpha').onclick = () => setTransparent(!transparent);
-$('hide').onclick = () => document.body.classList.add('clean');
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
-addEventListener('dblclick', () => document.body.classList.remove('clean'));
-
-$('panRange').oninput = e => { CFG.maxAngle = +e.target.value; };
-$('bloom').oninput = e => { bloom.strength = +e.target.value; };
-for (const [id, u] of [['cLo', 'uLo'], ['cHi', 'uHi'], ['cZ', 'uZ']]) {
-  if (params.has(id)) $(id).value = params.get(id);
-  shared[u].value = +$(id).value;
-  $(id).oninput = e => shared[u].value = +e.target.value;
-  $(id).onchange = () => model && buildGlints(holder);
-}
-$('showMask').onclick = e => { shared.uMask.value = 1 - shared.uMask.value; e.target.classList.toggle('on'); };
-$('rotY').onclick = () => { rot.y = (rot.y + 90) % 360; model && fitModel(); };
-$('rotX').onclick = () => { rot.x = (rot.x + 90) % 360; model && fitModel(); };
-
-if (params.has('embed')) document.body.classList.add('clean');
-if (params.has('transparent')) setTransparent(true);
-setMode(mode);
 resize();
 </script>
 </body>
